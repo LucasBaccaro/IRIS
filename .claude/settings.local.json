@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(source:*)",
+      "Bash(python3:*)",
+      "Bash(curl:*)",
+      "Bash(python -m pytest tests/contract/test_salons_post.py::TestSalonsPostContract::test_create_salon_valid_request -v --tb=long)",
+      "Bash(python -m pytest tests/contract/test_salons_post.py::TestSalonsPostContract::test_create_salon_valid_request -v --tb=short)",
+      "Bash(python -m pytest tests/contract/test_salons_post.py::TestSalonsPostContract::test_create_salon_valid_request -v -s --log-cli-level=DEBUG)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

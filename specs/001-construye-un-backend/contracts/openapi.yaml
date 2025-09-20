@@ -1,0 +1,814 @@
+openapi: 3.0.3
+info:
+  title: Beauty Salon Management API
+  description: Backend API for managing beauty salons, appointments, employees, and loyalty programs
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@salonfusion.com
+
+servers:
+  - url: https://api.salonfusion.com/v1
+    description: Production server
+  - url: https://api-staging.salonfusion.com/v1
+    description: Staging server
+
+security:
+  - BearerAuth: []
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    # Core Entities
+    Salon:
+      type: object
+      required: [id, name, unique_code, owner_id]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 255
+        unique_code:
+          type: string
+          pattern: '^[A-Z0-9]{6,10}$'
+          example: "SALON123"
+        address:
+          type: string
+        phone:
+          type: string
+          pattern: '^\+?[\d\s\-\(\)]+$'
+        email:
+          type: string
+          format: email
+        owner_id:
+          type: string
+          format: uuid
+        loyalty_point_rate:
+          type: number
+          format: decimal
+          minimum: 0.1
+          maximum: 10.0
+          default: 1.0
+        loyalty_redemption_rate:
+          type: number
+          format: decimal
+          minimum: 0.01
+          maximum: 1.0
+          default: 0.1
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Employee:
+      type: object
+      required: [id, salon_id, user_id, name, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        salon_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 255
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        position:
+          type: string
+          enum: [stylist, nail_tech, esthetician, massage_therapist, manager, other]
+        hire_date:
+          type: string
+          format: date
+        is_available:
+          type: boolean
+          default: true
+          description: "Real-time availability toggle"
+        is_active:
+          type: boolean
+          default: true
+        created_at:
+          type: string
+          format: date-time
+
+    Service:
+      type: object
+      required: [id, salon_id, name, duration_minutes, price]
+      properties:
+        id:
+          type: string
+          format: uuid
+        salon_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+        category:
+          type: string
+          enum: [hair, nails, facial, massage, waxing, other]
+        duration_minutes:
+          type: integer
+          minimum: 15
+          maximum: 480
+        price:
+          type: number
+          format: decimal
+          minimum: 0
+        buffer_time_minutes:
+          type: integer
+          minimum: 0
+          maximum: 60
+          default: 5
+        is_active:
+          type: boolean
+          default: true
+        available_employees:
+          type: array
+          items:
+            $ref: '#/components/schemas/Employee'
+
+    Client:
+      type: object
+      required: [id, salon_id, user_id, first_name, last_name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        salon_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        first_name:
+          type: string
+          maxLength: 255
+        last_name:
+          type: string
+          maxLength: 255
+        phone:
+          type: string
+        date_of_birth:
+          type: string
+          format: date
+        preferences:
+          type: object
+          additionalProperties: true
+        is_active:
+          type: boolean
+          default: true
+        loyalty_balance:
+          type: integer
+          minimum: 0
+        joined_at:
+          type: string
+          format: date-time
+
+    Appointment:
+      type: object
+      required: [id, salon_id, client_id, employee_id, service_id, start_time, end_time, total_price]
+      properties:
+        id:
+          type: string
+          format: uuid
+        salon_id:
+          type: string
+          format: uuid
+        client_id:
+          type: string
+          format: uuid
+        employee_id:
+          type: string
+          format: uuid
+        service_id:
+          type: string
+          format: uuid
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [scheduled, completed, cancelled, no_show]
+          default: scheduled
+        notes:
+          type: string
+        total_price:
+          type: number
+          format: decimal
+          minimum: 0
+        loyalty_points_awarded:
+          type: integer
+          minimum: 0
+        version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        # Expanded objects for responses
+        client:
+          $ref: '#/components/schemas/Client'
+        employee:
+          $ref: '#/components/schemas/Employee'
+        service:
+          $ref: '#/components/schemas/Service'
+
+    # Request/Response DTOs
+    CreateSalonRequest:
+      type: object
+      required: [name, address, phone, email]
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        address:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+          format: email
+        loyalty_point_rate:
+          type: number
+          format: decimal
+          default: 1.0
+        loyalty_redemption_rate:
+          type: number
+          format: decimal
+          default: 0.1
+
+    JoinSalonRequest:
+      type: object
+      required: [salon_code, first_name, last_name]
+      properties:
+        salon_code:
+          type: string
+          pattern: '^[A-Za-z0-9]{6,10}$'
+        first_name:
+          type: string
+          maxLength: 255
+        last_name:
+          type: string
+          maxLength: 255
+        phone:
+          type: string
+        date_of_birth:
+          type: string
+          format: date
+
+    CreateAppointmentRequest:
+      type: object
+      required: [service_id, employee_id, start_time]
+      properties:
+        service_id:
+          type: string
+          format: uuid
+        employee_id:
+          type: string
+          format: uuid
+        start_time:
+          type: string
+          format: date-time
+        notes:
+          type: string
+
+    AvailabilityQuery:
+      type: object
+      required: [service_id, date]
+      properties:
+        service_id:
+          type: string
+          format: uuid
+        employee_id:
+          type: string
+          format: uuid
+          description: "Optional: filter by specific employee"
+        date:
+          type: string
+          format: date
+        duration_days:
+          type: integer
+          minimum: 1
+          maximum: 30
+          default: 7
+
+    TimeSlot:
+      type: object
+      properties:
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+        employee_id:
+          type: string
+          format: uuid
+        employee_name:
+          type: string
+
+    # Error Response
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+
+paths:
+  # Salon Management
+  /salons:
+    post:
+      summary: Create a new salon
+      tags: [Salon Management]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSalonRequest'
+      responses:
+        '201':
+          description: Salon created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Salon'
+        '400':
+          description: Invalid request data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /salons/{salon_id}:
+    get:
+      summary: Get salon details
+      tags: [Salon Management]
+      parameters:
+        - name: salon_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Salon details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Salon'
+        '404':
+          description: Salon not found
+
+  # Client Management
+  /clients/join:
+    post:
+      summary: Join a salon using unique code
+      tags: [Client Management]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinSalonRequest'
+      responses:
+        '201':
+          description: Successfully joined salon
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Client'
+        '400':
+          description: Invalid salon code or data
+        '409':
+          description: Already joined this salon
+
+  /clients/me:
+    get:
+      summary: Get current client profile and salon memberships
+      tags: [Client Management]
+      responses:
+        '200':
+          description: Client profiles across all salons
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Client'
+
+  # Employee Management
+  /employees/me:
+    get:
+      summary: Get current employee profile and salon association
+      tags: [Employee Management]
+      responses:
+        '200':
+          description: Employee profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+        '404':
+          description: Employee profile not found
+
+  /employees/me/availability:
+    patch:
+      summary: Toggle employee availability status
+      tags: [Employee Management]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [is_available]
+              properties:
+                is_available:
+                  type: boolean
+      responses:
+        '200':
+          description: Availability updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  is_available:
+                    type: boolean
+                  updated_at:
+                    type: string
+                    format: date-time
+
+  /employees/me/schedule:
+    get:
+      summary: Get employee's daily schedule and appointments
+      tags: [Employee Management]
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Daily schedule with appointments
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  date:
+                    type: string
+                    format: date
+                  work_schedule:
+                    type: object
+                    properties:
+                      start_time:
+                        type: string
+                        format: time
+                      end_time:
+                        type: string
+                        format: time
+                      is_available:
+                        type: boolean
+                  appointments:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Appointment'
+
+  # Salon Owner Employee Management
+  /salons/{salon_id}/employees:
+    get:
+      summary: Get salon employees (salon owner only)
+      tags: [Salon Management]
+      parameters:
+        - name: salon_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: List of salon employees
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Employee'
+
+    post:
+      summary: Associate existing employee with salon
+      tags: [Salon Management]
+      parameters:
+        - name: salon_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_email, position]
+              properties:
+                user_email:
+                  type: string
+                  format: email
+                  description: "Email of registered employee user"
+                position:
+                  type: string
+                  enum: [stylist, nail_tech, esthetician, massage_therapist, manager, other]
+                hire_date:
+                  type: string
+                  format: date
+      responses:
+        '201':
+          description: Employee associated with salon
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+        '404':
+          description: Employee user not found
+        '409':
+          description: Employee already associated with salon
+
+  # Services
+  /salons/{salon_id}/services:
+    get:
+      summary: Get available services for a salon
+      tags: [Services]
+      parameters:
+        - name: salon_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: List of services
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Service'
+
+  # Availability
+  /salons/{salon_id}/availability:
+    get:
+      summary: Get available appointment slots
+      tags: [Appointments]
+      parameters:
+        - name: salon_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: service_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: employee_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: duration_days
+          in: query
+          schema:
+            type: integer
+            default: 7
+      responses:
+        '200':
+          description: Available time slots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TimeSlot'
+
+  # Appointments
+  /appointments:
+    post:
+      summary: Create a new appointment
+      tags: [Appointments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAppointmentRequest'
+      responses:
+        '201':
+          description: Appointment created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '400':
+          description: Invalid request data
+        '409':
+          description: Time slot unavailable or conflict
+
+    get:
+      summary: Get user's appointments
+      tags: [Appointments]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [scheduled, completed, cancelled, no_show]
+        - name: from_date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to_date
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: List of appointments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Appointment'
+
+  /appointments/{appointment_id}:
+    get:
+      summary: Get appointment details
+      tags: [Appointments]
+      parameters:
+        - name: appointment_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Appointment details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+
+    patch:
+      summary: Update appointment (reschedule or cancel)
+      tags: [Appointments]
+      parameters:
+        - name: appointment_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                start_time:
+                  type: string
+                  format: date-time
+                status:
+                  type: string
+                  enum: [cancelled]
+                version:
+                  type: integer
+                  description: "For optimistic locking"
+      responses:
+        '200':
+          description: Appointment updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '409':
+          description: Conflict (version mismatch or time unavailable)
+
+  # Loyalty Program
+  /loyalty/balance:
+    get:
+      summary: Get current loyalty point balance
+      tags: [Loyalty]
+      responses:
+        '200':
+          description: Current point balance
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  available_points:
+                    type: integer
+                  total_earned:
+                    type: integer
+                  total_redeemed:
+                    type: integer
+                  last_activity:
+                    type: string
+                    format: date-time
+
+  /loyalty/history:
+    get:
+      summary: Get loyalty points transaction history
+      tags: [Loyalty]
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Transaction history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    event_type:
+                      type: string
+                    points:
+                      type: integer
+                    description:
+                      type: string
+                    created_at:
+                      type: string
+                      format: date-time
+
+tags:
+  - name: Salon Management
+    description: Operations for salon owners
+  - name: Client Management
+    description: Client registration and profile management
+  - name: Employee Management
+    description: Employee calendar, availability, and schedule management
+  - name: Services
+    description: Salon services and employee assignments
+  - name: Appointments
+    description: Appointment booking and management
+  - name: Loyalty
+    description: Loyalty points and rewards system
